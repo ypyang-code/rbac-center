@@ -69,6 +69,16 @@ mvn spring-boot:run
 
 如需容器化依赖（可选）：`docker compose up -d`，注意 compose 暴露的是 3307/6380，需要同步改 `DB_PORT` / `REDIS_PORT` 环境变量。
 
+## 演示
+
+5 分钟流程（详细讲稿见本地 `docs/05-演示脚本.md`）：
+
+1. 登录 `admin/admin123` 拿双 Token，`GET /api/auth/me`；
+2. 建资源 `system:role:list`、父角色 `ops_lead`、子角色 `ops_member`（`parentId` 指向父角色）；
+3. 建用户 `demo` 只绑子角色 → `GET /api/roles` 200（继承），`GET /api/users` 403；
+4. 清空父角色资源 → `demo` 立刻 403（缓存主动失效，不等 TTL），挂回 → 200；
+5. `POST /api/users/{id}/kick` → `demo` 的旧 access 立即 401。
+
 ## 接口
 
 | 方法 | 路径 | 说明 |
