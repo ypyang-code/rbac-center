@@ -1,0 +1,13 @@
+target/
+.idea/
+*.iml
+*.log
+logs/
+.DS_Store
+
+# 本地私有配置与密钥
+application-local.yml
+.env
+
+# 本机 Maven 配置（仓库路径与机器相关），示例见 .mvn/maven.config.example
+.mvn/maven.config
