@@ -17,17 +17,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
 public class RoleService {
-
-    private static final int MAX_DEPTH = 10;
 
     private final SysRoleMapper roleMapper;
     private final SysRoleResourceMapper roleResourceMapper;
@@ -47,13 +42,8 @@ public class RoleService {
     }
 
     public List<RoleDtos.TreeNode> tree() {
-        List<SysRole> roles = roleMapper.selectList(
-                new LambdaQueryWrapper<SysRole>().orderByAsc(SysRole::getId));
-        Map<Long, List<SysRole>> byParent = new HashMap<>();
-        for (SysRole role : roles) {
-            byParent.computeIfAbsent(role.getParentId(), key -> new ArrayList<>()).add(role);
-        }
-        return buildTree(byParent, null);
+        return RoleTreeBuilder.build(roleMapper.selectList(
+                new LambdaQueryWrapper<SysRole>().orderByAsc(SysRole::getId)));
     }
 
     public RoleDtos.Resp create(RoleDtos.CreateReq req) {
@@ -61,7 +51,7 @@ public class RoleService {
         if (exists > 0) {
             throw new BusinessException(400, "角色编码已存在");
         }
-        validateParent(req.parentId(), null);
+        RoleHierarchy.validateParent(req.parentId(), null, this::parentIdOf);
         SysRole role = new SysRole();
         role.setCode(req.code());
         role.setName(req.name());
@@ -81,7 +71,7 @@ public class RoleService {
             role.setStatus(req.status());
         }
         if (!Objects.equals(role.getParentId(), req.parentId())) {
-            validateParent(req.parentId(), id);
+            RoleHierarchy.validateParent(req.parentId(), id, this::parentIdOf);
             // updateById 默认跳过 null 字段，父角色置空（移到根）必须显式 set
             roleMapper.update(null, new LambdaUpdateWrapper<SysRole>()
                     .eq(SysRole::getId, id)
@@ -135,34 +125,13 @@ public class RoleService {
         AfterCommit.run(() -> userIds.forEach(permissionCache::evict));
     }
 
-    private void validateParent(Long parentId, Long selfId) {
-        if (parentId == null) {
-            return;
+    /** 给 RoleHierarchy 用：返回角色的 parentId；角色不存在抛 400。 */
+    private Long parentIdOf(Long roleId) {
+        SysRole role = roleMapper.selectById(roleId);
+        if (role == null) {
+            throw new BusinessException(400, "父角色不存在");
         }
-        if (parentId.equals(selfId)) {
-            throw new BusinessException(400, "父角色不能是自身");
-        }
-        Long cursor = parentId;
-        int depth = 1;
-        while (cursor != null) {
-            if (cursor.equals(selfId)) {
-                throw new BusinessException(400, "角色继承不能成环");
-            }
-            SysRole parent = roleMapper.selectById(cursor);
-            if (parent == null) {
-                throw new BusinessException(400, "父角色不存在");
-            }
-            cursor = parent.getParentId();
-            if (++depth > MAX_DEPTH) {
-                throw new BusinessException(400, "角色继承层级不能超过 " + MAX_DEPTH + " 层");
-            }
-        }
-    }
-
-    private List<RoleDtos.TreeNode> buildTree(Map<Long, List<SysRole>> byParent, Long parentId) {
-        return byParent.getOrDefault(parentId, List.of()).stream()
-                .map(role -> RoleDtos.TreeNode.of(role, buildTree(byParent, role.getId())))
-                .toList();
+        return role.getParentId();
     }
 
     private SysRole requireRole(Long id) {

@@ -42,7 +42,9 @@ flowchart LR
 - [x] `@RequiresPermission` + AOP 统一鉴权
 - [x] 权限缓存：Cache-Aside、空值缓存、随机 TTL、`SCAN` 主动失效、缓存不可用降级
 - [x] 在线用户 / 强制下线（tokenVersion）
-- [x] 单测 12 个（docker-compose 联调、Knife4j 待做）
+- [x] Knife4j 接口文档：`/doc.html`（OpenAPI 3，支持 Bearer Token 调试）
+- [x] 单测 20 个（JWT、权限缓存、角色继承校验、角色树）
+- [x] docker-compose 依赖编排（MySQL 3307 / Redis 6380、健康检查、数据卷）
 
 ## 快速开始
 
@@ -62,6 +64,8 @@ mvn spring-boot:run
 ```
 
 首次启动 Flyway 自动建表，并创建管理员 `admin / admin123`（日志有 WARN，登录后请尽快修改）。
+
+接口文档：`http://127.0.0.1:9000/doc.html`（右上角 Authorize 填 access token 即可调试）。
 
 如需容器化依赖（可选）：`docker compose up -d`，注意 compose 暴露的是 3307/6380，需要同步改 `DB_PORT` / `REDIS_PORT` 环境变量。
 
@@ -126,6 +130,7 @@ src/main/resources/
 | 2026-11-15 | 权限缓存 Cache-Aside + 失效联动 |
 | 2026-11-15 | tokenVersion 强制下线、在线用户、V3 迁移 |
 | 2026-11-15 | RBAC1 单继承：角色树、递归 CTE、防环、级联失效 |
+| 2026-11-15 | P2 工程化：Knife4j 文档、20 个单测、compose 健康检查 |
 
 ## 提交与版本约定
 
@@ -137,7 +142,7 @@ src/main/resources/
 ## 计划
 
 - P1（11.15–11.28）：认证闭环 + RBAC0 增删改查 + 注解鉴权 + 权限缓存（已完成）
-- P2（11.29–12.12）：RBAC1 单继承（已完成 11.15）+ 工程化（docker-compose、Knife4j、测试补齐）
+- P2（11.29–12.12）：RBAC1 单继承（已完成 11.15）+ 工程化（docker-compose、Knife4j、测试补齐）（已完成 11.15）
 - P3（12.13–12.18）：README/演示脚本/30 问复盘
 
 ## 安全说明
