@@ -2,6 +2,8 @@ package com.yy.rbac.resource;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.yy.rbac.common.BusinessException;
+import com.yy.rbac.permission.AfterCommit;
+import com.yy.rbac.permission.PermissionCache;
 import com.yy.rbac.role.SysRoleResource;
 import com.yy.rbac.role.SysRoleResourceMapper;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,7 @@ public class ResourceService {
 
     private final SysResourceMapper resourceMapper;
     private final SysRoleResourceMapper roleResourceMapper;
+    private final PermissionCache permissionCache;
 
     public List<ResourceDtos.TreeNode> tree() {
         List<SysResource> all = resourceMapper.selectList(new LambdaQueryWrapper<SysResource>()
@@ -92,6 +95,7 @@ public class ResourceService {
             resource.setStatus(req.status());
         }
         resourceMapper.updateById(resource);
+        permissionCache.evictAll();
         return ResourceDtos.Resp.of(resourceMapper.selectById(id));
     }
 
@@ -106,6 +110,7 @@ public class ResourceService {
         roleResourceMapper.delete(
                 new LambdaQueryWrapper<SysRoleResource>().eq(SysRoleResource::getResourceId, id));
         resourceMapper.deleteById(id);
+        AfterCommit.run(permissionCache::evictAll);
     }
 
     /** 从新的父节点往上走，若走回自己则说明成环。 */

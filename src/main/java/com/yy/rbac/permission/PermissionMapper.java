@@ -19,4 +19,7 @@ public interface PermissionMapper {
               and r.code <> ''
             """)
     List<String> selectCodesByUserId(@Param("userId") Long userId);
+
+    @Select("select distinct user_id from sys_user_role where role_id = #{roleId}")
+    List<Long> selectUserIdsByRoleId(@Param("roleId") Long roleId);
 }

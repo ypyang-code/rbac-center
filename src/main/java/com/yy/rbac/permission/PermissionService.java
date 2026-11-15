@@ -5,12 +5,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
 import java.util.Set;
 
 /**
- * 权限判定。
- * <p>当前版本每次请求实时查库（最直观、权限变更立即生效）；缓存版本会在 P1 后期接入，
- * 届时这里会变成“先查 Redis、未命中查库并回填”，面试时要能讲清楚为什么现在不缓存。
+ * 权限判定：先查缓存，未命中查库并回填；Redis 故障时由 {@link PermissionCache} 降级为未命中。
  */
 @Service
 @RequiredArgsConstructor
@@ -20,13 +19,20 @@ public class PermissionService {
     public static final String SUPER_ADMIN_USERNAME = "admin";
 
     private final PermissionMapper permissionMapper;
+    private final PermissionCache permissionCache;
 
     public boolean isSuperAdmin(LoginUser user) {
         return user != null && SUPER_ADMIN_USERNAME.equals(user.username());
     }
 
-    public Set<String> codesOf(Long userId) {
-        return Set.copyOf(permissionMapper.selectCodesByUserId(userId));
+    public Set<String> permissionsOf(long userId) {
+        Optional<Set<String>> cached = permissionCache.get(userId);
+        if (cached.isPresent()) {
+            return cached.get();
+        }
+        Set<String> codes = Set.copyOf(permissionMapper.selectCodesByUserId(userId));
+        permissionCache.put(userId, codes);
+        return codes;
     }
 
     /**
@@ -39,7 +45,7 @@ public class PermissionService {
         if (isSuperAdmin(user)) {
             return;
         }
-        if (!codesOf(user.id()).contains(code)) {
+        if (!permissionsOf(user.id()).contains(code)) {
             throw new AccessDeniedException("无权限：" + code);
         }
     }

@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.yy.rbac.common.BusinessException;
 import com.yy.rbac.common.PageResp;
+import com.yy.rbac.permission.AfterCommit;
+import com.yy.rbac.permission.PermissionCache;
 import com.yy.rbac.role.SysRole;
 import com.yy.rbac.role.SysRoleMapper;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +24,7 @@ public class UserService {
     private final SysUserRoleMapper userRoleMapper;
     private final SysRoleMapper roleMapper;
     private final PasswordEncoder passwordEncoder;
+    private final PermissionCache permissionCache;
 
     public PageResp<UserDtos.Resp> page(String keyword, long page, long size) {
         LambdaQueryWrapper<SysUser> query = new LambdaQueryWrapper<>();
@@ -77,6 +80,7 @@ public class UserService {
         }
         userRoleMapper.delete(new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, id));
         userMapper.deleteById(id);
+        AfterCommit.run(() -> permissionCache.evict(id));
     }
 
     public List<Long> roleIds(Long userId) {
@@ -98,6 +102,7 @@ public class UserService {
         }
         userRoleMapper.delete(new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, userId));
         ids.forEach(roleId -> userRoleMapper.insert(new SysUserRole(userId, roleId)));
+        AfterCommit.run(() -> permissionCache.evict(userId));
     }
 
     private SysUser requireUser(Long id) {

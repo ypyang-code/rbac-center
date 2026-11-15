@@ -4,6 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.yy.rbac.common.BusinessException;
 import com.yy.rbac.common.PageResp;
+import com.yy.rbac.permission.AfterCommit;
+import com.yy.rbac.permission.PermissionCache;
+import com.yy.rbac.permission.PermissionMapper;
 import com.yy.rbac.resource.SysResource;
 import com.yy.rbac.resource.SysResourceMapper;
 import com.yy.rbac.user.SysUserRole;
@@ -23,6 +26,8 @@ public class RoleService {
     private final SysRoleResourceMapper roleResourceMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SysResourceMapper resourceMapper;
+    private final PermissionCache permissionCache;
+    private final PermissionMapper permissionMapper;
 
     public PageResp<RoleDtos.Resp> page(String keyword, long page, long size) {
         LambdaQueryWrapper<SysRole> query = new LambdaQueryWrapper<>();
@@ -48,6 +53,7 @@ public class RoleService {
         return RoleDtos.Resp.of(roleMapper.selectById(role.getId()));
     }
 
+    @Transactional
     public RoleDtos.Resp update(Long id, RoleDtos.UpdateReq req) {
         SysRole role = requireRole(id);
         role.setName(req.name());
@@ -56,6 +62,8 @@ public class RoleService {
             role.setStatus(req.status());
         }
         roleMapper.updateById(role);
+        List<Long> userIds = permissionMapper.selectUserIdsByRoleId(id);
+        AfterCommit.run(() -> userIds.forEach(permissionCache::evict));
         return RoleDtos.Resp.of(roleMapper.selectById(id));
     }
 
@@ -65,9 +73,11 @@ public class RoleService {
         if ("admin".equals(role.getCode())) {
             throw new BusinessException(400, "内置管理员角色不可删除");
         }
+        List<Long> userIds = permissionMapper.selectUserIdsByRoleId(id);
         roleResourceMapper.delete(new LambdaQueryWrapper<SysRoleResource>().eq(SysRoleResource::getRoleId, id));
         userRoleMapper.delete(new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getRoleId, id));
         roleMapper.deleteById(id);
+        AfterCommit.run(() -> userIds.forEach(permissionCache::evict));
     }
 
     public List<Long> resourceIds(Long roleId) {
@@ -89,6 +99,8 @@ public class RoleService {
         }
         roleResourceMapper.delete(new LambdaQueryWrapper<SysRoleResource>().eq(SysRoleResource::getRoleId, roleId));
         ids.forEach(resourceId -> roleResourceMapper.insert(new SysRoleResource(roleId, resourceId)));
+        List<Long> userIds = permissionMapper.selectUserIdsByRoleId(roleId);
+        AfterCommit.run(() -> userIds.forEach(permissionCache::evict));
     }
 
     private SysRole requireRole(Long id) {
