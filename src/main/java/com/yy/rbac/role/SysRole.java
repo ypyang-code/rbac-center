@@ -14,6 +14,8 @@ public class SysRole {
     @TableId(type = IdType.AUTO)
     private Long id;
 
+    private Long parentId;
+
     private String code;
 
     private String name;

@@ -32,6 +32,12 @@ public class RoleController {
         return Result.ok(roleService.page(keyword, page, size));
     }
 
+    @GetMapping("/tree")
+    @RequiresPermission("system:role:list")
+    public Result<List<RoleDtos.TreeNode>> tree() {
+        return Result.ok(roleService.tree());
+    }
+
     @PostMapping
     @RequiresPermission("system:role:create")
     public Result<RoleDtos.Resp> create(@Valid @RequestBody RoleDtos.CreateReq req) {

@@ -38,7 +38,7 @@ flowchart LR
 - [x] refresh 一次性轮换 + 重放检测：旧 refresh 再次出现，撤销该用户全部 refresh
 - [x] 登出：access 的 jti 进黑名单，同时撤销 refresh、移出在线列表
 - [x] `GET /api/auth/me`：验证 access 链路
-- [ ] RBAC1 角色继承（邻接表 + 递归 CTE + 防环）
+- [x] RBAC1 角色继承（邻接表 + 递归 CTE + 防环；单继承、层级 ≤10）
 - [x] `@RequiresPermission` + AOP 统一鉴权
 - [x] 权限缓存：Cache-Aside、空值缓存、随机 TTL、`SCAN` 主动失效、缓存不可用降级
 - [x] 在线用户 / 强制下线（tokenVersion）
@@ -75,6 +75,8 @@ mvn spring-boot:run
 | GET | `/api/auth/me` | 需要 access token |
 | GET | `/api/users/online` | 在线用户列表（含最后登录时间），需 `system:user:list` |
 | POST | `/api/users/{id}/kick` | 强制下线：tokenVersion +1，旧 token 立即 401，需 `system:user:kick` |
+| GET | `/api/roles/tree` | 角色继承树（parentId 嵌套），需 `system:role:list` |
+| CRUD | `/api/roles`、`/api/resources`、`/api/users` | 管理端增删改查；分配资源/角色走 `PUT /{id}/resources`、`PUT /{id}/roles` |
 
 ```powershell
 $r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:9000/api/auth/login `
@@ -93,7 +95,7 @@ Invoke-RestMethod -Uri http://127.0.0.1:9000/api/auth/me -Headers @{ Authorizati
 - **在线用户**：登录 `SADD rbac:online:users`，登出/踢人 `SREM`；配合 `sys_user.last_login_at` 展示最后活跃时间，不引入 WebSocket。
 - **强制下线**：踢人只需让后续请求 401，不需要服务端推送；WebSocket 会引入连接、心跳、集群广播的额外复杂度，收益不成正比。
 - **失败锁定**：Redis 计数 5 次 / 15 分钟，锁定期内直接 429，不查库，避免锁定期间的数据库压力。
-- **RBAC1 单继承**（规划中）：`sys_role.parent_id` 邻接表 + MySQL 8 递归 CTE；不选闭包表——角色数量级小，闭包表的写入放大不值得。
+- **RBAC1 单继承**：`sys_role.parent_id` 邻接表 + MySQL 8 递归 CTE（向上取祖先角色权限、向下取子孙角色用户做级联失效），写入时校验父角色存在、非自身、防环、层级 ≤10；不选闭包表——角色数量级小，闭包表的写入放大不值得。
 
 ## 目录结构
 
@@ -123,6 +125,7 @@ src/main/resources/
 | 2026-11-15 | `@RequiresPermission` + AOP 统一鉴权 |
 | 2026-11-15 | 权限缓存 Cache-Aside + 失效联动 |
 | 2026-11-15 | tokenVersion 强制下线、在线用户、V3 迁移 |
+| 2026-11-15 | RBAC1 单继承：角色树、递归 CTE、防环、级联失效 |
 
 ## 提交与版本约定
 
@@ -134,7 +137,7 @@ src/main/resources/
 ## 计划
 
 - P1（11.15–11.28）：认证闭环 + RBAC0 增删改查 + 注解鉴权 + 权限缓存（已完成）
-- P2（11.29–12.12）：RBAC1 单继承 + 工程化（docker-compose、Knife4j、测试补齐）
+- P2（11.29–12.12）：RBAC1 单继承（已完成 11.15）+ 工程化（docker-compose、Knife4j、测试补齐）
 - P3（12.13–12.18）：README/演示脚本/30 问复盘
 
 ## 安全说明
