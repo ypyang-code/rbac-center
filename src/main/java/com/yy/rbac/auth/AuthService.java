@@ -11,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -50,6 +51,9 @@ public class AuthService {
             throw new BusinessException(403, "账号已被禁用");
         }
         redis.delete(failKey);
+        userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
+                .eq(SysUser::getId, user.getId())
+                .set(SysUser::getLastLoginAt, LocalDateTime.now()));
         return tokenService.issuePair(user.getId(), user.getUsername());
     }
 }

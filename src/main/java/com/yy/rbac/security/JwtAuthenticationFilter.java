@@ -36,6 +36,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (tokenService.isBlacklisted(payload.jti())) {
                     throw new IllegalArgumentException("token 已失效");
                 }
+                if (payload.version() != tokenService.currentVersion(payload.userId())) {
+                    throw new IllegalArgumentException("登录状态已失效");
+                }
                 var authentication = new UsernamePasswordAuthenticationToken(
                         new LoginUser(payload.userId(), payload.username()), null, List.of());
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

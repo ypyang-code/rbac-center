@@ -8,12 +8,14 @@ import com.yy.rbac.permission.AfterCommit;
 import com.yy.rbac.permission.PermissionCache;
 import com.yy.rbac.role.SysRole;
 import com.yy.rbac.role.SysRoleMapper;
+import com.yy.rbac.security.TokenService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -24,6 +26,7 @@ public class UserService {
     private final SysUserRoleMapper userRoleMapper;
     private final SysRoleMapper roleMapper;
     private final PasswordEncoder passwordEncoder;
+    private final TokenService tokenService;
     private final PermissionCache permissionCache;
 
     public PageResp<UserDtos.Resp> page(String keyword, long page, long size) {
@@ -67,6 +70,28 @@ public class UserService {
         SysUser user = requireUser(id);
         user.setPassword(passwordEncoder.encode(req.password()));
         userMapper.updateById(user);
+        // 改密后旧会话全部失效：所有 access token 的 ver 不再匹配
+        tokenService.invalidateSessions(id);
+    }
+
+    /**
+     * 强制下线：tokenVersion +1，旧 access token 立即 401；同时清空 refresh token。
+     */
+    public void kick(Long id) {
+        requireUser(id);
+        tokenService.invalidateSessions(id);
+    }
+
+    public List<UserDtos.OnlineResp> onlineUsers() {
+        List<Long> ids = tokenService.onlineUserIds();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return userMapper.selectBatchIds(ids).stream()
+                .sorted(Comparator.comparing(SysUser::getLastLoginAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(UserDtos.OnlineResp::of)
+                .toList();
     }
 
     @Transactional
@@ -78,6 +103,7 @@ public class UserService {
         if ("admin".equals(user.getUsername())) {
             throw new BusinessException(400, "内置管理员不可删除");
         }
+        tokenService.invalidateSessions(id);
         userRoleMapper.delete(new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, id));
         userMapper.deleteById(id);
         AfterCommit.run(() -> permissionCache.evict(id));

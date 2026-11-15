@@ -30,11 +30,19 @@ public final class UserDtos {
     public record AssignRolesReq(@NotNull List<Long> roleIds) {
     }
 
-    public record Resp(Long id, String username, String nickname, Integer status, LocalDateTime createTime) {
+    public record Resp(Long id, String username, String nickname, Integer status,
+                       LocalDateTime lastLoginAt, LocalDateTime createTime) {
 
         public static Resp of(SysUser user) {
             return new Resp(user.getId(), user.getUsername(), user.getNickname(),
-                    user.getStatus(), user.getCreateTime());
+                    user.getStatus(), user.getLastLoginAt(), user.getCreateTime());
+        }
+    }
+
+    public record OnlineResp(Long id, String username, String nickname, LocalDateTime lastLoginAt) {
+
+        public static OnlineResp of(SysUser user) {
+            return new OnlineResp(user.getId(), user.getUsername(), user.getNickname(), user.getLastLoginAt());
         }
     }
 }

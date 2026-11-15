@@ -1,5 +1,6 @@
 package com.yy.rbac.auth;
 
+import com.yy.rbac.common.BusinessException;
 import com.yy.rbac.common.Result;
 import com.yy.rbac.security.LoginUser;
 import com.yy.rbac.security.TokenService;
@@ -36,7 +37,11 @@ public class AuthController {
     @PostMapping("/logout")
     public Result<Void> logout(@RequestHeader("Authorization") String authorization) {
         if (authorization.startsWith(BEARER_PREFIX)) {
-            tokenService.blacklistAccess(authorization.substring(BEARER_PREFIX.length()));
+            try {
+                tokenService.logout(authorization.substring(BEARER_PREFIX.length()));
+            } catch (BusinessException ignored) {
+                // token 已过期/格式错误时登出仍返回成功，避免前端卡在登录态
+            }
         }
         return Result.ok();
     }

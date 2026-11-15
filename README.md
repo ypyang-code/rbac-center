@@ -34,15 +34,15 @@ flowchart LR
 ## 核心功能
 
 - [x] 登录：BCrypt 校验、Redis 失败计数、5 次锁 15 分钟、用户不存在与密码错误同提示（防枚举）
-- [x] 双 Token：access 30 分钟 / refresh 7 天，payload 仅 `sub/username/type/jti/iat/exp`
+- [x] 双 Token：access 30 分钟 / refresh 7 天，payload 仅 `sub/username/ver/type/jti/iat/exp`
 - [x] refresh 一次性轮换 + 重放检测：旧 refresh 再次出现，撤销该用户全部 refresh
-- [x] 登出：access 的 jti 进黑名单，TTL = 剩余有效期
+- [x] 登出：access 的 jti 进黑名单，同时撤销 refresh、移出在线列表
 - [x] `GET /api/auth/me`：验证 access 链路
 - [ ] RBAC1 角色继承（邻接表 + 递归 CTE + 防环）
-- [ ] `@RequiresPermission` + AOP 统一鉴权
-- [ ] 权限缓存：Cache-Aside、空值缓存、随机 TTL、`SCAN` 主动失效、缓存不可用降级
-- [ ] 在线用户 / 强制下线接口
-- [ ] 单测 10+、docker-compose 联调、Knife4j
+- [x] `@RequiresPermission` + AOP 统一鉴权
+- [x] 权限缓存：Cache-Aside、空值缓存、随机 TTL、`SCAN` 主动失效、缓存不可用降级
+- [x] 在线用户 / 强制下线（tokenVersion）
+- [x] 单测 12 个（docker-compose 联调、Knife4j 待做）
 
 ## 快速开始
 
@@ -71,8 +71,10 @@ mvn spring-boot:run
 |---|---|---|
 | POST | `/api/auth/login` | `{username,password}` → 双 Token |
 | POST | `/api/auth/refresh` | `{refreshToken}` → 新双 Token（旧的立即失效） |
-| POST | `/api/auth/logout` | `Authorization: Bearer <access>`，access 进黑名单 |
+| POST | `/api/auth/logout` | `Authorization: Bearer <access>`，access 进黑名单、撤销 refresh |
 | GET | `/api/auth/me` | 需要 access token |
+| GET | `/api/users/online` | 在线用户列表（含最后登录时间），需 `system:user:list` |
+| POST | `/api/users/{id}/kick` | 强制下线：tokenVersion +1，旧 token 立即 401，需 `system:user:kick` |
 
 ```powershell
 $r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:9000/api/auth/login `
@@ -87,8 +89,8 @@ Invoke-RestMethod -Uri http://127.0.0.1:9000/api/auth/me -Headers @{ Authorizati
 
 - **token 只放 userId/username/jti/type，不放角色权限**：改权限后旧 token 立即按新权限判定，不需要等过期。
 - **refresh 轮换 + 重放检测**：refresh 一次性使用；重放旧 refresh 时清空该用户全部 refresh，逼全端重登。
-- **黑名单 vs tokenVersion**：黑名单管单个 token（登出、踢单个设备），tokenVersion 管全端（改密）。当前实现黑名单 + 按用户 revokeAll。
-- **在线用户**：`rbac:user:refresh:{userId}` Set 存该用户当前 refresh jti，可直接回答“在线用户/强制下线”，不引入 WebSocket。
+- **黑名单 vs tokenVersion**：黑名单管单个 token（登出、踢单个设备），tokenVersion 管该用户全部会话（改密、封号、强制下线）；过滤器每次请求比对 `ver`，踢人后旧 access 立即 401，不用等过期。
+- **在线用户**：登录 `SADD rbac:online:users`，登出/踢人 `SREM`；配合 `sys_user.last_login_at` 展示最后活跃时间，不引入 WebSocket。
 - **强制下线**：踢人只需让后续请求 401，不需要服务端推送；WebSocket 会引入连接、心跳、集群广播的额外复杂度，收益不成正比。
 - **失败锁定**：Redis 计数 5 次 / 15 分钟，锁定期内直接 429，不查库，避免锁定期间的数据库压力。
 - **RBAC1 单继承**（规划中）：`sys_role.parent_id` 邻接表 + MySQL 8 递归 CTE；不选闭包表——角色数量级小，闭包表的写入放大不值得。
@@ -99,14 +101,17 @@ Invoke-RestMethod -Uri http://127.0.0.1:9000/api/auth/me -Headers @{ Authorizati
 src/main/java/com/yy/rbac/
 ├── auth/          # 登录、刷新、登出、me
 ├── security/      # JWT、Token 生命周期、过滤器
-├── config/        # Security 配置
+├── permission/    # @RequiresPermission、AOP、权限缓存
+├── role/          # 角色 CRUD 与角色-资源
+├── resource/      # 资源树
+├── user/          # 用户 CRUD、角色分配、在线用户
+├── config/        # Security、MyBatis-Plus 配置
 ├── common/        # Result、异常、全局处理
-├── user/          # 用户实体与 Mapper
 └── system/        # 初始化数据
 src/main/resources/
 ├── application.yml            # 公共配置，敏感项走环境变量
 ├── application-local.example.yml
-└── db/migration/              # Flyway V1 / V2
+└── db/migration/              # Flyway V1 / V2 / V3
 ```
 
 ## 开发记录
@@ -114,6 +119,10 @@ src/main/resources/
 | 日期 | 内容 |
 |---|---|
 | 2026-11-15 | 工程骨架、Flyway V1/V2、登录、双 Token 轮换、黑名单、`/me`、5 个单测 |
+| 2026-11-15 | RBAC0 用户/角色/资源 CRUD 与分配关系 |
+| 2026-11-15 | `@RequiresPermission` + AOP 统一鉴权 |
+| 2026-11-15 | 权限缓存 Cache-Aside + 失效联动 |
+| 2026-11-15 | tokenVersion 强制下线、在线用户、V3 迁移 |
 
 ## 提交与版本约定
 
@@ -124,8 +133,8 @@ src/main/resources/
 
 ## 计划
 
-- P1（11.15–11.28）：认证闭环 + RBAC0 增删改查 + 注解鉴权 + 权限缓存
-- P2（11.29–12.12）：RBAC1 单继承 + 强制下线 + 工程化（V3、10+ 单测、docker-compose、Knife4j）
+- P1（11.15–11.28）：认证闭环 + RBAC0 增删改查 + 注解鉴权 + 权限缓存（已完成）
+- P2（11.29–12.12）：RBAC1 单继承 + 工程化（docker-compose、Knife4j、测试补齐）
 - P3（12.13–12.18）：README/演示脚本/30 问复盘
 
 ## 安全说明

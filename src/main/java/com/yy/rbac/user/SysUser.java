@@ -22,6 +22,8 @@ public class SysUser {
 
     private Integer status;
 
+    private LocalDateTime lastLoginAt;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

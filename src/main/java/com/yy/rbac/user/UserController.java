@@ -61,6 +61,19 @@ public class UserController {
         return Result.ok();
     }
 
+    @GetMapping("/online")
+    @RequiresPermission("system:user:list")
+    public Result<List<UserDtos.OnlineResp>> online() {
+        return Result.ok(userService.onlineUsers());
+    }
+
+    @PostMapping("/{id}/kick")
+    @RequiresPermission("system:user:kick")
+    public Result<Void> kick(@PathVariable Long id) {
+        userService.kick(id);
+        return Result.ok();
+    }
+
     @GetMapping("/{id}/roles")
     @RequiresPermission("system:user:list")
     public Result<List<Long>> roleIds(@PathVariable Long id) {

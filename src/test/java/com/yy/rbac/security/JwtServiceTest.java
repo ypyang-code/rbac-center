@@ -16,12 +16,13 @@ class JwtServiceTest {
 
     @Test
     void shouldCreateAndParseAccessToken() {
-        String token = jwtService.createAccessToken(1L, "admin");
+        String token = jwtService.createAccessToken(1L, "admin", 3);
 
         JwtService.JwtPayload payload = jwtService.parse(token);
 
         assertThat(payload.userId()).isEqualTo(1L);
         assertThat(payload.username()).isEqualTo("admin");
+        assertThat(payload.version()).isEqualTo(3);
         assertThat(payload.type()).isEqualTo("access");
         assertThat(payload.jti()).hasSize(32);
         assertThat(payload.expiresAt()).isGreaterThan(System.currentTimeMillis() / 1000);
@@ -29,14 +30,14 @@ class JwtServiceTest {
 
     @Test
     void shouldKeepRefreshType() {
-        String token = jwtService.createRefreshToken(2L, "tester");
+        String token = jwtService.createRefreshToken(2L, "tester", 0);
 
         assertThat(jwtService.parse(token).type()).isEqualTo("refresh");
     }
 
     @Test
     void shouldRejectTamperedPayload() {
-        String token = jwtService.createAccessToken(1L, "admin");
+        String token = jwtService.createAccessToken(1L, "admin", 0);
         String tampered = token.substring(0, token.lastIndexOf('.') + 1) + "AAAA";
 
         assertThatThrownBy(() -> jwtService.parse(tampered))
@@ -47,7 +48,7 @@ class JwtServiceTest {
     @Test
     void shouldRejectExpiredToken() {
         JwtService expired = new JwtService(SECRET, Duration.ofSeconds(-1), Duration.ofDays(7));
-        String token = expired.createAccessToken(1L, "admin");
+        String token = expired.createAccessToken(1L, "admin", 0);
 
         assertThatThrownBy(() -> jwtService.parse(token))
                 .isInstanceOf(BusinessException.class)

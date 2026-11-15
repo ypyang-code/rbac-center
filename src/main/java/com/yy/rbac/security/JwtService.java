@@ -20,6 +20,7 @@ import java.util.UUID;
 /**
  * 手写 HS256 JWT：header.payload.signature，payload 用 Base64Url(JSON)。
  * 不在 token 里放角色/权限，避免改权限后旧 token 继续生效。
+ * payload 里放 ver（tokenVersion），用于“改密/踢人后全端失效”。
  */
 @Component
 public class JwtService {
@@ -44,12 +45,12 @@ public class JwtService {
         this.refreshTtl = refreshTtl;
     }
 
-    public String createAccessToken(long userId, String username) {
-        return create(userId, username, "access", accessTtl);
+    public String createAccessToken(long userId, String username, int version) {
+        return create(userId, username, version, "access", accessTtl);
     }
 
-    public String createRefreshToken(long userId, String username) {
-        return create(userId, username, "refresh", refreshTtl);
+    public String createRefreshToken(long userId, String username, int version) {
+        return create(userId, username, version, "refresh", refreshTtl);
     }
 
     public JwtPayload parse(String token) {
@@ -72,19 +73,23 @@ public class JwtService {
         if (Instant.now().getEpochSecond() >= exp) {
             throw new BusinessException(401, "token 已过期");
         }
+        Object rawVersion = claims.get("ver");
+        int version = rawVersion == null ? 0 : ((Number) rawVersion).intValue();
         return new JwtPayload(
                 Long.parseLong((String) claims.get("sub")),
                 (String) claims.get("username"),
                 (String) claims.get("type"),
                 (String) claims.get("jti"),
+                version,
                 exp);
     }
 
-    private String create(long userId, String username, String type, Duration ttl) {
+    private String create(long userId, String username, int version, String type, Duration ttl) {
         Instant now = Instant.now();
         Map<String, Object> claims = new LinkedHashMap<>();
         claims.put("sub", String.valueOf(userId));
         claims.put("username", username);
+        claims.put("ver", version);
         claims.put("type", type);
         claims.put("jti", UUID.randomUUID().toString().replace("-", ""));
         claims.put("iat", now.getEpochSecond());
@@ -108,6 +113,6 @@ public class JwtService {
         }
     }
 
-    public record JwtPayload(long userId, String username, String type, String jti, long expiresAt) {
+    public record JwtPayload(long userId, String username, String type, String jti, int version, long expiresAt) {
     }
 }
