@@ -99,7 +99,7 @@ public class ResourceService {
         return ResourceDtos.Resp.of(resourceMapper.selectById(id));
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         requireResource(id);
         Long children = resourceMapper.selectCount(

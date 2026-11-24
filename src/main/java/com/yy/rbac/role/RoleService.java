@@ -62,7 +62,7 @@ public class RoleService {
         return RoleDtos.Resp.of(roleMapper.selectById(role.getId()));
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RoleDtos.Resp update(Long id, RoleDtos.UpdateReq req) {
         SysRole role = requireRole(id);
         role.setName(req.name());
@@ -85,7 +85,7 @@ public class RoleService {
         return RoleDtos.Resp.of(roleMapper.selectById(id));
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         SysRole role = requireRole(id);
         if ("admin".equals(role.getCode())) {
@@ -109,7 +109,7 @@ public class RoleService {
                 .stream().map(SysRoleResource::getResourceId).toList();
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void assignResources(Long roleId, List<Long> resourceIds) {
         requireRole(roleId);
         List<Long> ids = resourceIds.stream().distinct().toList();

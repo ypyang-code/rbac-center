@@ -94,7 +94,7 @@ public class UserService {
                 .toList();
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long currentUserId, Long id) {
         SysUser user = requireUser(id);
         if (id.equals(currentUserId)) {
@@ -116,7 +116,7 @@ public class UserService {
                 .stream().map(SysUserRole::getRoleId).toList();
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void assignRoles(Long userId, List<Long> roleIds) {
         requireUser(userId);
         List<Long> ids = roleIds.stream().distinct().toList();
