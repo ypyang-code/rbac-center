@@ -1,5 +1,7 @@
 # rbac-center ｜ 统一认证与权限服务
 
+[![CI](https://github.com/ypyang-code/rbac-center/actions/workflows/ci.yml/badge.svg)](https://github.com/ypyang-code/rbac-center/actions/workflows/ci.yml)
+
 基于 Spring Boot 3 的 RBAC 权限中心：登录 / 双 Token / 强制下线 / 角色继承 / 注解鉴权 / 权限缓存。
 
 个人项目，目标是能写进简历、能被面试官从接口一路追问到设计取舍。
@@ -11,8 +13,8 @@
 | 框架 | Spring Boot 3.2、Spring Security、Spring Validation |
 | 数据 | MySQL 8、MyBatis-Plus 3.5、Flyway（版本化迁移） |
 | 缓存 | Redis 7（refresh 轮换、jti 黑名单、失败计数、权限缓存） |
-| 测试 | JUnit 5、MockMvc、Testcontainers（规划中） |
-| 文档 | Knife4j / OpenAPI 3（规划中） |
+| 测试 | JUnit 5（20 个纯单测，不起 Spring 上下文） |
+| 文档 | Knife4j / OpenAPI 3（启动后访问 `/doc.html`） |
 
 ## 架构
 
