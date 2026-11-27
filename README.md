@@ -33,6 +33,12 @@ flowchart LR
   P -->|RBAC1 递归 CTE| U
 ```
 
+## 运行效果
+
+Knife4j 接口文档（启动后访问 `/doc.html`，可带 Bearer Token 在线调试全部接口）：
+
+![Knife4j 接口文档](docs/images/knife4j-doc.png)
+
 ## 核心功能
 
 - [x] 登录：BCrypt 校验、Redis 失败计数、5 次锁 15 分钟、用户不存在与密码错误同提示（防枚举）
